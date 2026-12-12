@@ -74,6 +74,28 @@ export function buildThirdNightEmailPrompt(cadet, settings) {
   return lines.join('\n');
 }
 
+// A plain-text message the recruiter pastes into Claude Duet chat, naming
+// the cadet, which email to send, and asking Duet to use its own connected
+// calendar (for the real next activity) and a weather lookup (for a
+// clothing/weather caution) -- implements FR3.1/FR3.2/FR3.4 (Duet mode).
+// cap-tracker only builds this text and the link; it never calls an AI
+// provider itself for Duet mode.
+export function buildDuetHandoffPrompt(cadet, action, link) {
+  const emailType = action === 'welcomeEmailSent' ? 'Welcome Email' : '3rd Night Email';
+  const lines = [
+    `Please draft and send the ${emailType} to ${cadetLabel(cadet)}'s parent/guardian`,
+    `(${cadet.parentEmail || 'see cap-tracker for their email'}).`,
+    '',
+    'Use my calendar to mention the real next squadron activity, and look up the',
+    'weather for that activity to include a clothing/weather caution if it is',
+    'outdoors or cold.',
+    '',
+    `Once you've sent the email, open this link to mark it done in cap-tracker:`,
+    link,
+  ];
+  return lines.join('\n');
+}
+
 export async function generateEmail(prompt, settings) {
   if (settings?.aiProvider === 'openai') {
     return generateEmailOpenAI(prompt, settings);

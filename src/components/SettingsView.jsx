@@ -168,6 +168,15 @@ export default function SettingsView({ settings, cadets, onSave, onClose, onImpo
           />
         </Section>
 
+        <Section title="🤝 Claude Duet">
+          <EmailModeToggle value={draft.emailMode || 'local'} onChange={(v) => set('emailMode', v)} />
+          <div style={{ fontSize: 13, color: COLORS.textMuted, lineHeight: 1.4 }}>
+            {(draft.emailMode || 'local') === 'duet'
+              ? 'Email Generation shows a hand-off prompt to paste into Claude Duet chat, which drafts and sends the email using your calendar and the weather.'
+              : 'Email Generation drafts the email directly in cap-tracker using the AI Provider below.'}
+          </div>
+        </Section>
+
         <Section title="🤖 AI Provider">
           <ProviderToggle value={draft.aiProvider || 'anthropic'} onChange={(v) => set('aiProvider', v)} />
           {(draft.aiProvider || 'anthropic') === 'anthropic' ? (
@@ -333,6 +342,19 @@ const PROVIDER_OPTIONS = [
 ];
 
 function ProviderToggle({ value, onChange }) {
+  return <SegmentedToggle options={PROVIDER_OPTIONS} value={value} onChange={onChange} />;
+}
+
+const EMAIL_MODE_OPTIONS = [
+  { key: 'local', label: 'Draft locally (default)' },
+  { key: 'duet', label: 'Use Claude Duet' },
+];
+
+function EmailModeToggle({ value, onChange }) {
+  return <SegmentedToggle options={EMAIL_MODE_OPTIONS} value={value} onChange={onChange} />;
+}
+
+function SegmentedToggle({ options, value, onChange }) {
   return (
     <div
       style={{
@@ -343,7 +365,7 @@ function ProviderToggle({ value, onChange }) {
         marginBottom: 12,
       }}
     >
-      {PROVIDER_OPTIONS.map((opt) => {
+      {options.map((opt) => {
         const active = value === opt.key;
         return (
           <button

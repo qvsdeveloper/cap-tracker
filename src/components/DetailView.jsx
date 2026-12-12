@@ -6,7 +6,14 @@ import {
   getMeetingCount,
   getActionBadge,
 } from '../utils/pipeline.js';
-import { buildWelcomeEmailPrompt, buildThirdNightEmailPrompt, generateEmail, parseGeneratedEmail } from '../utils/email.js';
+import {
+  buildWelcomeEmailPrompt,
+  buildThirdNightEmailPrompt,
+  buildDuetHandoffPrompt,
+  generateEmail,
+  parseGeneratedEmail,
+} from '../utils/email.js';
+import { buildActionLink } from '../utils/actionLink.js';
 import ConfirmModal from './ConfirmModal.jsx';
 import EmailModal from './EmailModal.jsx';
 
@@ -25,6 +32,7 @@ export default function DetailView({ cadet, settings, onBack, onEdit, onUpdate }
   const [addingNote, setAddingNote] = useState(false);
   const [noteDraft, setNoteDraft] = useState('');
   const [email, setEmail] = useState(null); // { type, loading, error, subject, body, cc }
+  const [duetCopyStatus, setDuetCopyStatus] = useState(null); // { type, message } or null
 
   const dots = getPipelineDotStatus(cadet);
   const meetingCount = getMeetingCount(cadet);
@@ -61,6 +69,22 @@ export default function DetailView({ cadet, settings, onBack, onEdit, onUpdate }
       touch({ status: 'Active', archivedDate: '' });
     }
     setConfirmAction(null);
+  }
+
+  // The action key each email type stamps -- same keys the deep link
+  // (actionLink.js) and the pipeline dates use.
+  const EMAIL_TYPE_ACTION = { welcome: 'welcomeEmailSent', thirdNight: 'thirdNightEmailSent' };
+
+  async function handleCopyDuetPrompt(type) {
+    const action = EMAIL_TYPE_ACTION[type];
+    const link = buildActionLink(window.location.origin, import.meta.env.BASE_URL, cadet.id, action);
+    const prompt = buildDuetHandoffPrompt(cadet, action, link);
+    try {
+      await navigator.clipboard.writeText(prompt);
+      setDuetCopyStatus({ type, message: 'Copied! Paste it into Claude Duet.' });
+    } catch (err) {
+      setDuetCopyStatus({ type, message: `Copy failed: ${err.message}` });
+    }
   }
 
   async function handleGenerateEmail(type) {
@@ -192,17 +216,39 @@ export default function DetailView({ cadet, settings, onBack, onEdit, onUpdate }
 
         {cadet.status === 'Active' && (
           <Section title="Email Generation">
-            <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
-              <button onClick={() => handleGenerateEmail('welcome')} style={emailButtonStyle(false)}>
-                ✉️ Welcome Email
-              </button>
-              <button
-                onClick={() => handleGenerateEmail('thirdNight')}
-                style={emailButtonStyle(meetingCount >= 2)}
-              >
-                📨 3rd Night / Join Email
-              </button>
-            </div>
+            {(settings.emailMode || 'local') === 'local' ? (
+              <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
+                <button onClick={() => handleGenerateEmail('welcome')} style={emailButtonStyle(false)}>
+                  ✉️ Welcome Email
+                </button>
+                <button
+                  onClick={() => handleGenerateEmail('thirdNight')}
+                  style={emailButtonStyle(meetingCount >= 2)}
+                >
+                  📨 3rd Night / Join Email
+                </button>
+              </div>
+            ) : (
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
+                {['welcome', 'thirdNight'].map((type) => (
+                  <div key={type}>
+                    <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', alignItems: 'center' }}>
+                      <button onClick={() => handleCopyDuetPrompt(type)} style={emailButtonStyle(type === 'thirdNight' ? meetingCount >= 2 : false)}>
+                        {type === 'welcome' ? '✉️ Copy for Claude Duet' : '📨 Copy for Claude Duet (3rd Night)'}
+                      </button>
+                      <button onClick={() => handleGenerateEmail(type)} style={smallLinkButtonStyle}>
+                        Draft locally instead
+                      </button>
+                    </div>
+                    {duetCopyStatus?.type === type && (
+                      <div style={{ marginTop: 6, fontSize: 13, color: COLORS.textMuted }}>
+                        {duetCopyStatus.message}
+                      </div>
+                    )}
+                  </div>
+                ))}
+              </div>
+            )}
           </Section>
         )}
 
@@ -382,6 +428,16 @@ function emailButtonStyle(highlighted) {
     fontWeight: 700,
   };
 }
+
+const smallLinkButtonStyle = {
+  background: 'none',
+  border: 'none',
+  color: COLORS.textMuted,
+  fontSize: 12,
+  fontWeight: 600,
+  textDecoration: 'underline',
+  padding: 4,
+};
 
 const statusButtonStyle = {
   padding: '14px 0',

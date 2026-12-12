@@ -7,6 +7,8 @@ import DetailView from './components/DetailView.jsx';
 import FormView from './components/FormView.jsx';
 import SettingsView from './components/SettingsView.jsx';
 import SyncDiffModal from './components/SyncDiffModal.jsx';
+import ConfirmModal from './components/ConfirmModal.jsx';
+import { parseActionLink, isValidLinkAction, getLinkActionLabel, applyLinkAction } from './utils/actionLink.js';
 import {
   loadSettings,
   saveSettings as persistSettings,
@@ -28,6 +30,12 @@ export default function App() {
   // { remote, diffs } — a pending set of remote changes the user needs to review
   // before they're either accepted (overwrite local) or dismissed (keep local).
   const [pendingSync, setPendingSync] = useState(null);
+  // { cadetId, action } for a deep-link action awaiting the user's one-tap
+  // confirm (FR2.1) -- never applied until they confirm.
+  const [pendingLinkAction, setPendingLinkAction] = useState(null);
+  // Brief dismissible message when a deep link's cadet/action is no longer
+  // valid (NFR3's safe-degrade path) -- no modal, no mutation.
+  const [linkMessage, setLinkMessage] = useState(null);
 
   const hasLoaded = useRef(false);
   // JSON snapshot of the cadet list as last known to match the Sheet.
@@ -52,6 +60,20 @@ export default function App() {
           ? { icon: '☁️', shortLabel: 'Synced', label: 'Synced with Google Sheets', syncing: false }
           : { icon: '💾', shortLabel: 'Saved', label: 'Local only', syncing: false }
       );
+
+      // Deep-link action (FR2): parse once, against the just-loaded cadet
+      // list, then clear the query string immediately so a refresh/reopen
+      // doesn't re-trigger it.
+      const parsed = parseActionLink(window.location.search);
+      if (parsed) {
+        window.history.replaceState(null, '', window.location.pathname);
+        const targetCadet = loaded.find((c) => c.id === parsed.cadetId);
+        if (!isValidLinkAction(parsed.action) || !targetCadet) {
+          setLinkMessage('That link is no longer valid -- no changes were made.');
+        } else {
+          setPendingLinkAction(parsed);
+        }
+      }
     })();
     return () => {
       cancelled = true;
@@ -236,6 +258,20 @@ export default function App() {
     }
   }
 
+  function handleConfirmLinkAction() {
+    const cadet = cadets.find((c) => c.id === pendingLinkAction.cadetId);
+    setPendingLinkAction(null);
+    if (!cadet) return;
+    const today = new Date().toISOString().slice(0, 10);
+    upsertCadet(applyLinkAction(cadet, pendingLinkAction.action, today));
+  }
+
+  function handleCancelLinkAction() {
+    setPendingLinkAction(null);
+  }
+
+  const linkActionCadet = pendingLinkAction ? cadets.find((c) => c.id === pendingLinkAction.cadetId) : null;
+
   const selectedCadet = cadets.find((c) => c.id === selectedId) || null;
   const activeCount = cadets.filter((c) => c.status === 'Active').length;
 
@@ -314,6 +350,47 @@ export default function App() {
         onAccept={handleAcceptRemoteChanges}
         onKeepLocal={handleKeepLocalChanges}
       />
+
+      <ConfirmModal
+        open={!!pendingLinkAction && !!linkActionCadet}
+        title={
+          linkActionCadet
+            ? `Mark ${getLinkActionLabel(pendingLinkAction.action)} for ${linkActionCadet.firstName} ${linkActionCadet.lastName}?`
+            : ''
+        }
+        confirmLabel="Confirm"
+        onConfirm={handleConfirmLinkAction}
+        onCancel={handleCancelLinkAction}
+      />
+
+      {linkMessage && (
+        <div
+          style={{
+            position: 'fixed',
+            left: 16,
+            right: 16,
+            bottom: 'calc(16px + var(--safe-area-bottom))',
+            background: COLORS.text,
+            color: '#fff',
+            borderRadius: 12,
+            padding: '12px 16px',
+            fontSize: 14,
+            display: 'flex',
+            justifyContent: 'space-between',
+            alignItems: 'center',
+            gap: 12,
+            zIndex: 1000,
+          }}
+        >
+          <span>{linkMessage}</span>
+          <button
+            onClick={() => setLinkMessage(null)}
+            style={{ background: 'none', border: 'none', color: '#fff', fontWeight: 700, fontSize: 14 }}
+          >
+            Dismiss
+          </button>
+        </div>
+      )}
     </div>
   );
 }

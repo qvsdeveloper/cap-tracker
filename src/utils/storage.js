@@ -1,4 +1,5 @@
 import { makeSeedCadets } from '../data/seedCadets.js';
+import { getActionBadge, getTemperature } from './pipeline.js';
 
 export const CADETS_KEY = 'cap-cadets-v2';
 export const CADETS_BACKUP_KEY = 'cap-cadets-backup';
@@ -18,6 +19,7 @@ export const DEFAULT_SETTINGS = {
   openaiBaseUrl: '',
   openaiApiKey: '',
   openaiModel: '',
+  emailMode: 'local', // 'local' | 'duet' -- default preserves today's existing behavior
 };
 
 export function makeId() {
@@ -160,10 +162,24 @@ export function saveCadetsLocal(cadets) {
   }
 }
 
+// Adds two computed, non-persisted fields to each cadet before posting --
+// `nextAction` and `temperature` -- so the Sheet itself carries the
+// pipeline-state summary (FR1.2) without Claude Duet (or anyone else
+// reading the Sheet) re-deriving pipeline.js's logic. These are recomputed
+// on every sync and never read back into app state or localStorage.
+function withSheetSummaryFields(cadet) {
+  return {
+    ...cadet,
+    nextAction: getActionBadge(cadet) || '',
+    temperature: getTemperature(cadet).label,
+  };
+}
+
 export async function saveCadetsToSheets(cadets, settings) {
   if (!settings.sheetsUrl) return { skipped: true };
   try {
-    const result = await postToSheets(settings.sheetsUrl, settings.sheetsToken, cadets);
+    const payload = cadets.map(withSheetSummaryFields);
+    const result = await postToSheets(settings.sheetsUrl, settings.sheetsToken, payload);
     return { ok: true, result };
   } catch (err) {
     console.error('Failed to sync cadets to Google Sheets', err);
