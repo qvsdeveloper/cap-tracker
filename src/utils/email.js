@@ -1,4 +1,4 @@
-import { getMeetingCount } from './pipeline.js';
+import { getMeetingCount, EMAIL_ACTIONS } from './pipeline.js';
 
 function cadetLabel(cadet) {
   const parts = [`${cadet.firstName} ${cadet.lastName}`];
@@ -74,25 +74,67 @@ export function buildThirdNightEmailPrompt(cadet, settings) {
   return lines.join('\n');
 }
 
+// A congratulations email pointing the parent/guardian to the recruiter's
+// uniform-ordering reference page, sent once a cadet joins -- implements
+// FR3.1/FR3.2 (local-draft mode). Mirrors buildWelcomeEmailPrompt's/
+// buildThirdNightEmailPrompt's shape and CC/extra-instructions pattern.
+export function buildUniformEmailPrompt(cadet, settings) {
+  const signoff = settings.senderSignoff || 'the squadron recruiting contact';
+  const lines = [
+    `Write a congratulations email FROM ${signoff}`,
+    'TO the parent/guardian of a cadet who just officially joined the program.',
+    '',
+    `Cadet: ${cadetLabel(cadet)}`,
+    `Parent/Guardian: ${cadet.parentName || 'Parent/Guardian'}`,
+    `Uniform ordering reference: ${settings.uniformInfoUrl || '(ask the squadron for the uniform link)'}`,
+    '',
+    'Write 2-3 short paragraphs covering:',
+    '- Congratulate them on officially joining the program',
+    '- Point them to the uniform ordering reference above for how to order',
+    '- Warm encouragement about what comes next'
+  ];
+  if (settings.uniformExtra) {
+    lines.push(`Additional instructions: ${settings.uniformExtra}`);
+  }
+  lines.push(
+    '',
+    `Sign off: ${signoff}`,
+    'Output ONLY the email. Start with "Subject: ..." then blank line then body.'
+  );
+  return lines.join('\n');
+}
+
 // A plain-text message the recruiter pastes into Claude Duet chat, naming
 // the cadet, which email to send, and asking Duet to use its own connected
 // calendar (for the real next activity) and a weather lookup (for a
 // clothing/weather caution) -- implements FR3.1/FR3.2/FR3.4 (Duet mode).
 // cap-tracker only builds this text and the link; it never calls an AI
-// provider itself for Duet mode.
-export function buildDuetHandoffPrompt(cadet, action, link) {
-  const emailType = action === 'welcomeEmailSent' ? 'Welcome Email' : '3rd Night Email';
+// provider itself for Duet mode. `settings` lets the uniform branch
+// reference the configured uniform-ordering URL directly.
+export function buildDuetHandoffPrompt(cadet, action, link, settings) {
+  const emailType = EMAIL_ACTIONS.find((a) => a.key === action)?.label || 'Email';
   const lines = [
     `Please draft and send the ${emailType} to ${cadetLabel(cadet)}'s parent/guardian`,
     `(${cadet.parentEmail || 'see cap-tracker for their email'}).`,
     '',
-    'Use my calendar to mention the real next squadron activity, and look up the',
-    'weather for that activity to include a clothing/weather caution if it is',
-    'outdoors or cold.',
+  ];
+  if (action === 'uniformEmailSent') {
+    lines.push(
+      'Send a short congratulations email on officially joining the program, including this',
+      `uniform ordering reference link: ${settings?.uniformInfoUrl || '(ask the squadron for the uniform link)'}`
+    );
+  } else {
+    lines.push(
+      'Use my calendar to mention the real next squadron activity, and look up the',
+      'weather for that activity to include a clothing/weather caution if it is',
+      'outdoors or cold.'
+    );
+  }
+  lines.push(
     '',
     `Once you've sent the email, open this link to mark it done in cap-tracker:`,
-    link,
-  ];
+    link
+  );
   return lines.join('\n');
 }
 

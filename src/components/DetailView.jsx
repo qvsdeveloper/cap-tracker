@@ -9,6 +9,7 @@ import {
 import {
   buildWelcomeEmailPrompt,
   buildThirdNightEmailPrompt,
+  buildUniformEmailPrompt,
   buildDuetHandoffPrompt,
   generateEmail,
   parseGeneratedEmail,
@@ -73,12 +74,16 @@ export default function DetailView({ cadet, settings, onBack, onEdit, onUpdate }
 
   // The action key each email type stamps -- same keys the deep link
   // (actionLink.js) and the pipeline dates use.
-  const EMAIL_TYPE_ACTION = { welcome: 'welcomeEmailSent', thirdNight: 'thirdNightEmailSent' };
+  const EMAIL_TYPE_ACTION = {
+    welcome: 'welcomeEmailSent',
+    thirdNight: 'thirdNightEmailSent',
+    uniform: 'uniformEmailSent',
+  };
 
   async function handleCopyDuetPrompt(type) {
     const action = EMAIL_TYPE_ACTION[type];
     const link = buildActionLink(window.location.origin, import.meta.env.BASE_URL, cadet.id, action);
-    const prompt = buildDuetHandoffPrompt(cadet, action, link);
+    const prompt = buildDuetHandoffPrompt(cadet, action, link, settings);
     try {
       await navigator.clipboard.writeText(prompt);
       setDuetCopyStatus({ type, message: 'Copied! Paste it into Claude Duet.' });
@@ -88,18 +93,21 @@ export default function DetailView({ cadet, settings, onBack, onEdit, onUpdate }
   }
 
   async function handleGenerateEmail(type) {
-    const cc = type === 'welcome' ? settings.welcomeCc : settings.thirdNightCc;
+    const cc = type === 'welcome' ? settings.welcomeCc : type === 'thirdNight' ? settings.thirdNightCc : settings.uniformCc;
     setEmail({ type, loading: true, error: null, subject: '', body: '', cc });
     try {
       const prompt =
         type === 'welcome'
           ? buildWelcomeEmailPrompt(cadet, settings)
-          : buildThirdNightEmailPrompt(cadet, settings);
+          : type === 'thirdNight'
+          ? buildThirdNightEmailPrompt(cadet, settings)
+          : buildUniformEmailPrompt(cadet, settings);
       const raw = await generateEmail(prompt, settings);
       const { subject, body } = parseGeneratedEmail(raw);
       setEmail({ type, loading: false, error: null, subject, body, cc });
       if (type === 'welcome') touch({ welcomeEmailSent: today() });
       if (type === 'thirdNight') touch({ thirdNightEmailSent: today() });
+      if (type === 'uniform') touch({ uniformEmailSent: today() });
     } catch (err) {
       setEmail({ type, loading: false, error: err.message, subject: '', body: '', cc });
     }
@@ -214,27 +222,46 @@ export default function DetailView({ cadet, settings, onBack, onEdit, onUpdate }
           })}
         </Section>
 
-        {cadet.status === 'Active' && (
+        {(cadet.status === 'Active' || (cadet.status === 'Joined' && !cadet.uniformEmailSent)) && (
           <Section title="Email Generation">
             {(settings.emailMode || 'local') === 'local' ? (
               <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
-                <button onClick={() => handleGenerateEmail('welcome')} style={emailButtonStyle(false)}>
-                  ✉️ Welcome Email
-                </button>
-                <button
-                  onClick={() => handleGenerateEmail('thirdNight')}
-                  style={emailButtonStyle(meetingCount >= 2)}
-                >
-                  📨 3rd Night / Join Email
-                </button>
+                {cadet.status === 'Active' && (
+                  <>
+                    <button onClick={() => handleGenerateEmail('welcome')} style={emailButtonStyle(false)}>
+                      ✉️ Welcome Email
+                    </button>
+                    <button
+                      onClick={() => handleGenerateEmail('thirdNight')}
+                      style={emailButtonStyle(meetingCount >= 2)}
+                    >
+                      📨 3rd Night / Join Email
+                    </button>
+                  </>
+                )}
+                {cadet.status === 'Joined' && !cadet.uniformEmailSent && (
+                  <button onClick={() => handleGenerateEmail('uniform')} style={emailButtonStyle(true)}>
+                    🎖️ Uniform Links Email
+                  </button>
+                )}
               </div>
             ) : (
               <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
-                {['welcome', 'thirdNight'].map((type) => (
+                {[
+                  ...(cadet.status === 'Active' ? ['welcome', 'thirdNight'] : []),
+                  ...(cadet.status === 'Joined' && !cadet.uniformEmailSent ? ['uniform'] : []),
+                ].map((type) => (
                   <div key={type}>
                     <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', alignItems: 'center' }}>
-                      <button onClick={() => handleCopyDuetPrompt(type)} style={emailButtonStyle(type === 'thirdNight' ? meetingCount >= 2 : false)}>
-                        {type === 'welcome' ? '✉️ Copy for Claude Duet' : '📨 Copy for Claude Duet (3rd Night)'}
+                      <button
+                        onClick={() => handleCopyDuetPrompt(type)}
+                        style={emailButtonStyle(type === 'thirdNight' ? meetingCount >= 2 : type === 'uniform')}
+                      >
+                        {type === 'welcome'
+                          ? '✉️ Copy for Claude Duet'
+                          : type === 'thirdNight'
+                          ? '📨 Copy for Claude Duet (3rd Night)'
+                          : '🎖️ Copy for Claude Duet (Uniform Links)'}
                       </button>
                       <button onClick={() => handleGenerateEmail(type)} style={smallLinkButtonStyle}>
                         Draft locally instead
@@ -353,7 +380,13 @@ export default function DetailView({ cadet, settings, onBack, onEdit, onUpdate }
 
       <EmailModal
         open={!!email}
-        title={email?.type === 'welcome' ? 'Welcome Email' : '3rd Night / Join Email'}
+        title={
+          email?.type === 'welcome'
+            ? 'Welcome Email'
+            : email?.type === 'uniform'
+            ? 'Uniform Links Email'
+            : '3rd Night / Join Email'
+        }
         cadetName={`${cadet.firstName} ${cadet.lastName}`}
         parentEmail={cadet.parentEmail}
         cc={email?.cc}

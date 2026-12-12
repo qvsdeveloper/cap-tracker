@@ -7,6 +7,16 @@ export const PIPELINE_STEPS = [
   { key: 'meeting3Date', label: 'Meeting 3' },
 ];
 
+// Single source of truth for every email-action key + its human-readable
+// label -- consolidates what used to be three independent hardcoded copies
+// (getActionBadge's inline logic, actionLink.js's VALID_LINK_ACTIONS, and
+// DetailView.jsx's EMAIL_TYPE_ACTION) into one place.
+export const EMAIL_ACTIONS = [
+  { key: 'welcomeEmailSent', label: 'Welcome Email' },
+  { key: 'thirdNightEmailSent', label: '3rd Night Email' },
+  { key: 'uniformEmailSent', label: 'Uniform Links Email' },
+];
+
 function daysSince(dateStr) {
   if (!dateStr) return null;
   // Tolerate a full ISO timestamp (e.g. from a Sheets cell that got
@@ -46,12 +56,31 @@ export function getStaleDays(cadet) {
   return days;
 }
 
-export function getActionBadge(cadet) {
-  if (isReadyToJoin(cadet)) return 'Ready to Join!';
+// Returns { key, label } for the next due action, or null when nothing is
+// due. Checked in priority order: a Joined-but-not-yet-sent-uniform-email
+// cadet first (once Joined, none of the earlier-pipeline checks apply),
+// then Ready to Join, then 3rd Night, then Welcome.
+export function getActionInfo(cadet) {
+  if (cadet.status === 'Joined' && !cadet.uniformEmailSent) {
+    return { key: 'uniformEmailSent', label: 'Send Uniform Links Email' };
+  }
+  if (isReadyToJoin(cadet)) return { key: null, label: 'Ready to Join!' };
   const meetings = getMeetingCount(cadet);
-  if (meetings >= 2 && !cadet.thirdNightEmailSent) return 'Send 3rd Night Email';
-  if (cadet.firstContactDate && !cadet.welcomeEmailSent) return 'Send Welcome Email';
+  if (meetings >= 2 && !cadet.thirdNightEmailSent) {
+    return { key: 'thirdNightEmailSent', label: 'Send 3rd Night Email' };
+  }
+  if (cadet.firstContactDate && !cadet.welcomeEmailSent) {
+    return { key: 'welcomeEmailSent', label: 'Send Welcome Email' };
+  }
   return null;
+}
+
+export function getActionBadge(cadet) {
+  return getActionInfo(cadet)?.label || null;
+}
+
+export function getActionKey(cadet) {
+  return getActionInfo(cadet)?.key || null;
 }
 
 export function getPipelineDotStatus(cadet) {

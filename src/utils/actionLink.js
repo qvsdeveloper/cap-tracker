@@ -1,17 +1,16 @@
-import { PIPELINE_STEPS } from './pipeline.js';
+import { EMAIL_ACTIONS } from './pipeline.js';
 
-// The two pipeline dates a Welcome/3rd-Night email stamps -- the only
-// actions a deep link is allowed to carry (FR2.1's "one pre-identified
-// action" scoping). Anything else is simply invalid (NFR3's safe-degrade).
-const VALID_LINK_ACTIONS = ['welcomeEmailSent', 'thirdNightEmailSent'];
-
+// The action keys a deep link is allowed to carry -- derived from
+// pipeline.js's EMAIL_ACTIONS (the single source of truth) instead of a
+// separately hardcoded copy. Anything else is simply invalid (NFR3's
+// safe-degrade).
 export function isValidLinkAction(action) {
-  return VALID_LINK_ACTIONS.includes(action);
+  return EMAIL_ACTIONS.some((a) => a.key === action);
 }
 
 export function getLinkActionLabel(action) {
-  const step = PIPELINE_STEPS.find((s) => s.key === action);
-  return step ? step.label : '';
+  const entry = EMAIL_ACTIONS.find((a) => a.key === action);
+  return entry ? entry.label : '';
 }
 
 // Reads `cadet` and `action` from a URLSearchParams-compatible query

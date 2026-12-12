@@ -8,9 +8,10 @@ import {
 } from './actionLink.js';
 
 describe('isValidLinkAction', () => {
-  it('is true for the two pre-identified actions', () => {
+  it('is true for the three pre-identified actions', () => {
     expect(isValidLinkAction('welcomeEmailSent')).toBe(true);
     expect(isValidLinkAction('thirdNightEmailSent')).toBe(true);
+    expect(isValidLinkAction('uniformEmailSent')).toBe(true);
   });
 
   it('is false for an unrecognized action', () => {
@@ -19,8 +20,9 @@ describe('isValidLinkAction', () => {
 });
 
 describe('getLinkActionLabel', () => {
-  it('returns the human-readable pipeline label', () => {
-    expect(getLinkActionLabel('welcomeEmailSent')).toBe('Welcome Email Sent');
+  it('returns the human-readable email-action label', () => {
+    expect(getLinkActionLabel('welcomeEmailSent')).toBe('Welcome Email');
+    expect(getLinkActionLabel('uniformEmailSent')).toBe('Uniform Links Email');
   });
 });
 

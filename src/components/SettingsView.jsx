@@ -20,6 +20,7 @@ export default function SettingsView({ settings, cadets, onSave, onClose, onImpo
   const [confirmImport, setConfirmImport] = useState(false);
   const [sheetsHelpOpen, setSheetsHelpOpen] = useState(false);
   const [scriptCopyStatus, setScriptCopyStatus] = useState(null);
+  const [duetDocsCopyStatus, setDuetDocsCopyStatus] = useState(null);
   const [settingsBackupStatus, setSettingsBackupStatus] = useState(null);
   const [settingsRestoreStatus, setSettingsRestoreStatus] = useState(null);
   const restoreFileInputRef = useRef(null);
@@ -49,6 +50,16 @@ export default function SettingsView({ settings, cadets, onSave, onClose, onImpo
       setScriptCopyStatus('Copied! Paste it into the Apps Script editor.');
     } catch (err) {
       setScriptCopyStatus(`Copy failed: ${err.message}`);
+    }
+  }
+
+  async function handleCopyDuetDocsLink() {
+    const url = `${window.location.origin}${import.meta.env.BASE_URL}duet-docs.json`;
+    try {
+      await navigator.clipboard.writeText(url);
+      setDuetDocsCopyStatus('Copied! Paste it into Claude Duet’s persistent/custom instructions.');
+    } catch (err) {
+      setDuetDocsCopyStatus(`Copy failed: ${err.message}`);
     }
   }
 
@@ -168,13 +179,35 @@ export default function SettingsView({ settings, cadets, onSave, onClose, onImpo
           />
         </Section>
 
+        <Section title="🎖️ Uniform Links Email">
+          <Input
+            label="Uniform ordering info URL (your Google Drive/Vanguard reference page)"
+            value={draft.uniformInfoUrl}
+            onChange={(v) => set('uniformInfoUrl', v)}
+            mono
+          />
+          <Input label="CC addresses" value={draft.uniformCc} onChange={(v) => set('uniformCc', v)} />
+          <TextArea
+            label="Extra instructions for AI"
+            value={draft.uniformExtra}
+            onChange={(v) => set('uniformExtra', v)}
+            rows={3}
+          />
+        </Section>
+
         <Section title="🤝 Claude Duet">
           <EmailModeToggle value={draft.emailMode || 'local'} onChange={(v) => set('emailMode', v)} />
-          <div style={{ fontSize: 13, color: COLORS.textMuted, lineHeight: 1.4 }}>
+          <div style={{ fontSize: 13, color: COLORS.textMuted, lineHeight: 1.4, marginBottom: 12 }}>
             {(draft.emailMode || 'local') === 'duet'
               ? 'Email Generation shows a hand-off prompt to paste into Claude Duet chat, which drafts and sends the email using your calendar and the weather.'
               : 'Email Generation drafts the email directly in cap-tracker using the AI Provider below.'}
           </div>
+          <button onClick={handleCopyDuetDocsLink} style={secondaryButtonStyle}>
+            📋 Copy Duet docs link
+          </button>
+          {duetDocsCopyStatus && (
+            <div style={{ marginTop: 8, fontSize: 13, color: COLORS.textMuted }}>{duetDocsCopyStatus}</div>
+          )}
         </Section>
 
         <Section title="🤖 AI Provider">

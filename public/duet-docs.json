@@ -1,0 +1,73 @@
+{
+  "about": "Reference material for Claude Duet to read cap-tracker's Google Sheet export and act on prospective-cadet pipeline state without needing a fresh prompt each time. This page is public and build-generated -- it contains no personal data, no sender signoff, no squadron name, and no real cadet data or links.",
+  "nextAction": {
+    "description": "Each Sheet row has a computed, non-persisted nextAction column describing the one action currently due for that cadet. An empty or missing nextAction means nothing is due right now -- do not act on that row.",
+    "values": [
+      {
+        "label": "Welcome Email",
+        "meaning": "The Welcome Email is due for this cadet."
+      },
+      {
+        "label": "3rd Night Email",
+        "meaning": "The 3rd Night Email is due for this cadet."
+      },
+      {
+        "label": "Uniform Links Email",
+        "meaning": "The Uniform Links Email is due for this cadet."
+      },
+      {
+        "label": "Ready to Join!",
+        "meaning": "The cadet has completed Meeting 3; no email action is due here."
+      }
+    ]
+  },
+  "temperature": {
+    "description": "Each row also has a computed temperature column summarizing contact recency.",
+    "values": [
+      {
+        "label": "Hot",
+        "meaning": "First contact was recent (within ~3 weeks)."
+      },
+      {
+        "label": "Warm",
+        "meaning": "First contact was 3-6 weeks ago."
+      },
+      {
+        "label": "Cooling",
+        "meaning": "First contact was 6 weeks to ~3 months ago."
+      },
+      {
+        "label": "Cold",
+        "meaning": "First contact was more than ~3 months ago."
+      },
+      {
+        "label": "No Contact",
+        "meaning": "No first-contact date is recorded yet."
+      }
+    ]
+  },
+  "confirmLink": {
+    "description": "Each row also has a computed confirmLink column: a complete, ready-to-open URL for that row's current nextAction (empty when nothing is due). Use it exactly as given -- never construct or guess a confirm link yourself. Opening it in cap-tracker (or the recruiter opening it later) is what marks the action done; Duet never has a separate direct-write path."
+  },
+  "deepLinkUrlPattern": {
+    "description": "For documentation purposes only -- the general shape of a confirm link. Never a real cadet id.",
+    "pattern": "<app-origin>/?cadet=<id>&action=<key>"
+  },
+  "emailActionTypes": [
+    {
+      "key": "welcomeEmailSent",
+      "label": "Welcome Email",
+      "instructions": "Use your own connected calendar to mention the real next squadron activity, and look up the weather for that activity to include a clothing/weather caution if it is outdoors or cold."
+    },
+    {
+      "key": "thirdNightEmailSent",
+      "label": "3rd Night Email",
+      "instructions": "Use your own connected calendar to mention the real next squadron activity, and look up the weather for that activity to include a clothing/weather caution if it is outdoors or cold."
+    },
+    {
+      "key": "uniformEmailSent",
+      "label": "Uniform Links Email",
+      "instructions": "Just send the parent the uniform-ordering link already present in the Sheet row's context -- no calendar or weather lookup needed."
+    }
+  ]
+}

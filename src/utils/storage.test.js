@@ -15,8 +15,9 @@ function fakeLocalStorage(initial = {}) {
 }
 
 describe('saveCadetsToSheets', () => {
-  it('enriches each posted cadet with nextAction and temperature', async () => {
+  it('enriches each posted cadet with nextAction, temperature, and confirmLink', async () => {
     let postedBody = null;
+    vi.stubGlobal('window', { location: { origin: 'https://example.com' } });
     vi.stubGlobal(
       'fetch',
       vi.fn((url, options) => {
@@ -35,6 +36,28 @@ describe('saveCadetsToSheets', () => {
     expect(postedBody.data[0].nextAction).toBe('Send Welcome Email');
     expect(typeof postedBody.data[0].temperature).toBe('string');
     expect(postedBody.data[0].temperature.length).toBeGreaterThan(0);
+    const confirmUrl = new URL(postedBody.data[0].confirmLink);
+    expect(confirmUrl.searchParams.get('cadet')).toBe('c-1');
+    expect(confirmUrl.searchParams.get('action')).toBe('welcomeEmailSent');
+  });
+
+  it('leaves confirmLink empty when no action is due', async () => {
+    let postedBody = null;
+    vi.stubGlobal('window', { location: { origin: 'https://example.com' } });
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((url, options) => {
+        postedBody = JSON.parse(options.body);
+        return Promise.resolve({ ok: true, json: async () => ({ ok: true, rows: 1 }) });
+      })
+    );
+
+    const cadets = [{ id: 'c-2', firstName: 'No', lastName: 'Action', status: 'Active' }];
+    const settings = { sheetsUrl: 'https://example.com/exec', sheetsToken: 'tok' };
+
+    await saveCadetsToSheets(cadets, settings);
+
+    expect(postedBody.data[0].confirmLink).toBe('');
   });
 
   it('skips the sync (regression) when no sheetsUrl is configured', async () => {

@@ -1,5 +1,6 @@
 import { makeSeedCadets } from '../data/seedCadets.js';
-import { getActionBadge, getTemperature } from './pipeline.js';
+import { getActionBadge, getActionKey, getTemperature } from './pipeline.js';
+import { buildActionLink } from './actionLink.js';
 
 export const CADETS_KEY = 'cap-cadets-v2';
 export const CADETS_BACKUP_KEY = 'cap-cadets-backup';
@@ -11,6 +12,9 @@ export const DEFAULT_SETTINGS = {
   welcomeExtra: '',
   thirdNightCc: '',
   thirdNightExtra: '',
+  uniformInfoUrl: '',
+  uniformCc: '',
+  uniformExtra: '',
   squadronSchedule: '',
   sheetsUrl: '',
   sheetsToken: '',
@@ -162,16 +166,21 @@ export function saveCadetsLocal(cadets) {
   }
 }
 
-// Adds two computed, non-persisted fields to each cadet before posting --
-// `nextAction` and `temperature` -- so the Sheet itself carries the
-// pipeline-state summary (FR1.2) without Claude Duet (or anyone else
-// reading the Sheet) re-deriving pipeline.js's logic. These are recomputed
-// on every sync and never read back into app state or localStorage.
+// Adds three computed, non-persisted fields to each cadet before posting --
+// `nextAction`, `temperature`, and `confirmLink` -- so the Sheet itself
+// carries the pipeline-state summary (FR1.2) and a ready-to-open confirm
+// link (FR2) without Claude Duet (or anyone else reading the Sheet)
+// re-deriving pipeline.js's logic or constructing a link itself. These are
+// recomputed on every sync and never read back into app state or
+// localStorage (NFR2).
 function withSheetSummaryFields(cadet) {
+  const origin = typeof window !== 'undefined' ? window.location.origin : '';
+  const actionKey = getActionKey(cadet);
   return {
     ...cadet,
     nextAction: getActionBadge(cadet) || '',
     temperature: getTemperature(cadet).label,
+    confirmLink: actionKey && origin ? buildActionLink(origin, import.meta.env.BASE_URL, cadet.id, actionKey) : '',
   };
 }
 
